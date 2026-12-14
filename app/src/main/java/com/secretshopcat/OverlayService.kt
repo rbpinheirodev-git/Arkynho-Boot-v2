@@ -123,7 +123,6 @@ class OverlayService : Service() {
     private lateinit var goalBookInput: EditText
     private lateinit var goalMedalInput: EditText
     private lateinit var goldInput: EditText
-    private lateinit var confirmFrame: ImageView
     private var typingView: EditText? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -598,8 +597,8 @@ class OverlayService : Service() {
         goldInput = goalField(settings.goldLimit, 9)
         val recursosRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((input, iconeRes, descricao) in listOf(
-            Triple(stonesInput, R.drawable.counter_skystone, "Quantidade de Skystone"),
-            Triple(goldInput, R.drawable.counter_gold, "Quantidade de Gold (ouro)")
+            Triple(stonesInput, R.drawable.counter_skystone, "Quantidade por Skystone"),
+            Triple(goldInput, R.drawable.counter_gold, "Quantidade por Ouro (Gold)")
         )) {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -615,12 +614,32 @@ class OverlayService : Service() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = descricao
             }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(4) })
-            cabecalho.addView(label(descricao, 11f, MUTED))
+            val rotulo = label(descricao, 11f, MUTED).apply { setSingleLine(true) }
+            cabecalho.addView(rotulo)
             col.addView(cabecalho)
+            if (input === goldInput) {
+                // Ouro a partir de 1 milhão em formato compacto na
+                // descrição (v2.20): 1kk, 1.5kk etc.
+                fun atualizarRotuloGold() {
+                    val v = goldInput.text.toString().toLongOrNull() ?: 0L
+                    rotulo.text = if (v >= 1_000_000L) {
+                        val kk = v / 1_000_000.0
+                        val fmt = if (kk % 1.0 == 0.0) kk.toInt().toString()
+                            else String.format(java.util.Locale.US, "%.2f", kk).trimEnd('0').trimEnd('.')
+                        "$descricao: ${fmt}kk"
+                    } else descricao
+                }
+                goldInput.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                    override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: Editable?) { atualizarRotuloGold() }
+                })
+                atualizarRotuloGold()
+            }
             input.setSingleLine(true)
             // Mesmo tamanho das caixas de "parar antes" (v2.18).
             col.addView(input, LinearLayout.LayoutParams(-1, -2))
-            recursosRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            recursosRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { if (input === stonesInput) marginEnd = dp(6) })
         }
         settingsBox.addView(recursosRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         stonesNote = label("", 11f, MUTED).apply { gravity = Gravity.END }
@@ -633,7 +652,7 @@ class OverlayService : Service() {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             col.addView(label(name, 11f, MUTED))
             col.addView(input, LinearLayout.LayoutParams(-1, -2))
-            goalRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            goalRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { if (input === goalBookInput) marginEnd = dp(6) })
         }
         settingsBox.addView(goalRow, LinearLayout.LayoutParams(-1, -2))
         settingsBox.addView(label(tr("goal_note"), 11f, MUTED))
@@ -665,10 +684,11 @@ class OverlayService : Service() {
         // Botão Confirmar: volta ao painel principal. O vidro e a borda
         // dourada são os mesmos dos botões do painel. Texto fixo em
         // português, como o título "CONFIGURAÇÕES" da lista.
-        confirmBtn = label("Confirmar", 12f * uiScale, Color.WHITE, true).apply {
-            // Vidro azul celeste igual ao Kyuu!; a moldura dourada
-            // ornamentada vai como camada separada por cima (v2.17):
-            // como fundo, o padding do 9-patch escondia o texto.
+        confirmBtn = label("Confirmar", 11f * uiScale, Color.WHITE, true).apply {
+            // Idêntico ao Kyuu!/Espiar (v2.20): mesma estrutura e
+            // estilo de botão do layout parado/rodando — vidro azul
+            // celeste, borda dourada fina, cantos arredondados, sem
+            // moldura ornamentada por cima.
             background = bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt())
             setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
@@ -676,13 +696,6 @@ class OverlayService : Service() {
             setOnClickListener { toggleOptions() }
         }
         optionsRoot.addView(confirmBtn)
-        confirmFrame = ImageView(this).apply {
-            setImageResource(R.drawable.frame_btn_short)
-            scaleType = ImageView.ScaleType.FIT_XY
-            isClickable = false
-            isFocusable = false
-        }
-        optionsRoot.addView(confirmFrame)
         optionsRoot.addView(settingsScroll)
         showStonesNote()
 
@@ -842,15 +855,6 @@ class OverlayService : Service() {
             ).apply {
                 leftMargin = (optW * 0.43f).toInt()
                 topMargin = (optH * 0.24f).toInt()
-            }
-            // Moldura EXTERNA (v2.18): maior que o botão em todos os
-            // lados, como a moldura do Kyuu! por fora do preenchimento,
-            // sem ficar comprimida dentro dele.
-            confirmFrame.layoutParams = FrameLayout.LayoutParams(
-                (optW * 0.43f).toInt(), (optH * 0.078f).toInt()
-            ).apply {
-                leftMargin = (optW * 0.39f).toInt()
-                topMargin = (optH * 0.231f).toInt()
             }
             settingsScroll.layoutParams = FrameLayout.LayoutParams(
                 (optW * 0.72f).toInt(), (optH * 0.49f).toInt()
