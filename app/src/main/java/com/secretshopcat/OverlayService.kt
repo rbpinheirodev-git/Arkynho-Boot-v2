@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
@@ -532,9 +533,13 @@ class OverlayService : Service() {
         // Janela: tamanho travado, iniciando no canto superior
         // esquerdo (v2.15; antes iniciava no centro). Arrastar continua
         // funcionando durante a sessão.
-        rootParams = layoutParams().apply { width = lockedWidth; height = lockedHeight }
-        rootParams.x = dp(8)
-        rootParams.y = dp(8)
+        rootParams = layoutParams().apply {
+            width = lockedWidth; height = lockedHeight
+            // Canto superior esquerdo também em retrato (v2.16):
+            // gravidade explícita no topo/início, sem centralizar.
+            gravity = Gravity.TOP or Gravity.START
+            x = dp(8); y = dp(8)
+        }
         makeDraggable(dragHandle, rootParams, root, null) { settings.panelX = rootParams.x; settings.panelY = rootParams.y }
 
 
@@ -648,7 +653,13 @@ class OverlayService : Service() {
         // dourada são os mesmos dos botões do painel. Texto fixo em
         // português, como o título "CONFIGURAÇÕES" da lista.
         confirmBtn = label("Confirmar", 12f * uiScale, Color.WHITE, true).apply {
-            background = bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt())
+            // Mesma borda do Kyuu! (v2.16): vidro azul celeste com a
+            // moldura dourada ornamentada por cima, como a moldura
+            // desenhada sobre o botão Kyuu! no painel.
+            background = LayerDrawable(arrayOf(
+                bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt()),
+                getDrawable(R.drawable.frame_btn_short)!!
+            ))
             gravity = Gravity.CENTER
             setShadowLayer(2f, 0f, 1f, Color.BLACK)
             setOnClickListener { toggleOptions() }

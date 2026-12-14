@@ -124,7 +124,7 @@ object Lang {
 
     private val pt = mapOf(
         "item_bookmark" to "Marca-páginas da aliança", "item_medal" to "Medalhas místicas", "item_friendship" to "Pontos de amizade",
-        "app_sub" to "renovador da loja secreta do epic seven",
+        "app_sub" to "Assistente de renovação da Loja Secreta · Epic Seven",
         "c1_title" to "Arky Flutuando sobre o Jogo ✨", "c1_body" to "Permite que o painel do Arky fique flutuando sobre o jogo.", "c1_btn" to "Permitir",
         "allowed" to "Permitido", "not_allowed" to "⚠️ Ainda não permitido",
         "c2_title" to "Ativar Ajuda do Guardião ⚙️",
