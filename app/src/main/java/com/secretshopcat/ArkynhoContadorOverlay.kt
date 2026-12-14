@@ -74,7 +74,7 @@ class ArkynhoContadorOverlay(
          *  referência, contra 97px de antes. Só o contador muda; os
          *  ícones das Opções mantêm o tamanho aprovado. */
         fun tamanhoIconePara(horizontalRef: Int): Int =
-            (horizontalRef * 0.0325f).toInt().coerceAtLeast(22)
+            (horizontalRef * 0.0295f).toInt().coerceAtLeast(22)
     }
 
     fun exibir(
@@ -135,7 +135,14 @@ class ArkynhoContadorOverlay(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ).apply {
-                setMargins(margemLateral, margemTopo, margemLateral, margemBase)
+                // Deslocado para a direita, dentro da parte azul
+                // (v2.19): margem esquerda maior, sem centralizar e
+                // sem encostar/vazar na borda esquerda.
+                val deslocamento = (lockedWidth * 0.09f).toInt()
+                setMargins(
+                    margemLateral + deslocamento, margemTopo,
+                    (margemLateral - deslocamento).coerceAtLeast(8), margemBase
+                )
             }
         }
 

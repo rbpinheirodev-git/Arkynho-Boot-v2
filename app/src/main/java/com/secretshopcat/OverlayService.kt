@@ -802,7 +802,9 @@ class OverlayService : Service() {
             // que andava e saía do lugar foi removida por completo.
             setOptionsOpen(false)
             try { if (root.parent != null) wm.removeView(root) } catch (_: Exception) {}
-            mostrarConjuntoHide()
+            // Rodando: contador + animação. Parado: só a animação
+            // no mesmo lugar, sem o contador (v2.19).
+            if (working) mostrarConjuntoHide() else mostrarSomenteMascote()
         }
     }
 
@@ -862,9 +864,14 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT,
-            ).apply { gravity = Gravity.CENTER }
-            // Troca no mesmo lugar: o painel principal some e as opções
-            // abrem centralizadas, sem deslocamento.
+            ).apply {
+                // Mesmas coordenadas X/Y do painel no clique (v2.19),
+                // inclusive se ele tiver sido arrastado.
+                gravity = Gravity.TOP or Gravity.START
+                x = rootParams.x; y = rootParams.y
+            }
+            // Troca no mesmo lugar: o painel principal some e as
+            // opções abrem onde ele estava.
             try { if (root.parent != null) wm.removeView(root) } catch (_: Exception) { }
             try {
                 wm.addView(optionsRoot, optionsParams)
@@ -1089,6 +1096,36 @@ class OverlayService : Service() {
             )
             if (mascoteOverlay == null) mascoteOverlay = ArkynhoMascoteOverlay(this, wm)
             mascoteOverlay?.onArrastar = { dx, dy -> moverConjunto(dx, dy) }
+            mascoteOverlay?.onToque = { if (running) showPanel(true) }
+            mascoteOverlay?.exibirAndandoNoLugar(
+                spriteSheetResId = R.drawable.mascote_andando,
+                totalFrames = 8,
+                posicaoX = conjuntoX,
+                posicaoY = conjuntoY
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Ocultar parado (v2.19): só a animação do Arkynho andando no
+        mesmo lugar do painel, sem o layout contador. Arrastar move
+        só ele; toque curto reabre o painel. */
+    private fun mostrarSomenteMascote() {
+        try {
+            contadorOverlay?.fechar()
+            val dm = resources.displayMetrics
+            val horizontalRef = maxOf(dm.widthPixels, dm.heightPixels)
+            val verticalRef = minOf(dm.widthPixels, dm.heightPixels)
+            val mascoteTamanho = ArkynhoMascoteOverlay.tamanhoPara(horizontalRef, verticalRef)
+            conjuntoX = rootParams.x.coerceIn(0, maxOf(0, dm.widthPixels - mascoteTamanho))
+            conjuntoY = rootParams.y.coerceIn(0, maxOf(0, dm.heightPixels - mascoteTamanho))
+            if (mascoteOverlay == null) mascoteOverlay = ArkynhoMascoteOverlay(this, wm)
+            mascoteOverlay?.onArrastar = { dx, dy ->
+                val d = resources.displayMetrics
+                conjuntoX = (conjuntoX + dx).coerceIn(0, maxOf(0, d.widthPixels - mascoteTamanho))
+                conjuntoY = (conjuntoY + dy).coerceIn(0, maxOf(0, d.heightPixels - mascoteTamanho))
+                mascoteOverlay?.moverPara(conjuntoX, conjuntoY)
+            }
             mascoteOverlay?.onToque = { if (running) showPanel(true) }
             mascoteOverlay?.exibirAndandoNoLugar(
                 spriteSheetResId = R.drawable.mascote_andando,
