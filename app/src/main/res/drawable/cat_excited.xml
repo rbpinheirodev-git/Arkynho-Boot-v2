@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- excited: 2 frames, 200ms each, oneshot=true -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="true">
+    <item android:drawable="@drawable/cat_excited_01" android:duration="200" />
+    <item android:drawable="@drawable/cat_excited_02" android:duration="200" />
+</animation-list>

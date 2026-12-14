@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Card background: dark fill with the ornate gold frame as a TRUE outer
+     border. The dark fill is inset 10dp so it sits inside the frame's gold
+     border lines (they run ~7-10dp inside the frame image); the frame is the
+     outermost element, the dark box lives inside it, not the other way round. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:left="10dp" android:top="10dp" android:right="10dp" android:bottom="10dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="8dp" />
+            <solid android:color="#0D2743" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/frame_card" />
+</layer-list>

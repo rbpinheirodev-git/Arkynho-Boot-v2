@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Button, pressed state: bright blue gradient with the simple blue border. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="10dp" />
+            <gradient android:type="linear" android:angle="270"
+                android:startColor="#215EA8" android:centerColor="#1D58A1" android:endColor="#2166AA" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/frame_btn_blue" />
+</layer-list>

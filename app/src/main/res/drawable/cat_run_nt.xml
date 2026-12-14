@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- run, no tail: the same 5 walking frames with the tail removed, faster (90ms each) — the pet's trot. The tail wags on its own layer (PetRig). -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/pet_body_walk_01" android:duration="90" />
+    <item android:drawable="@drawable/pet_body_walk_02" android:duration="90" />
+    <item android:drawable="@drawable/pet_body_walk_03" android:duration="90" />
+    <item android:drawable="@drawable/pet_body_walk_04" android:duration="90" />
+    <item android:drawable="@drawable/pet_body_walk_05" android:duration="90" />
+</animation-list>

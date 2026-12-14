@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- run: the same 5 walking frames, faster (90ms each) — the pet's trot when it wanders after the hero. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/cat_walking_01" android:duration="90" />
+    <item android:drawable="@drawable/cat_walking_02" android:duration="90" />
+    <item android:drawable="@drawable/cat_walking_03" android:duration="90" />
+    <item android:drawable="@drawable/cat_walking_04" android:duration="90" />
+    <item android:drawable="@drawable/cat_walking_05" android:duration="90" />
+</animation-list>

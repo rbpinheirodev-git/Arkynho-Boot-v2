@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Outer border of the floating panel: a dark fill (so the border area is
+     never transparent) with the square ornate frame on top of it. This is
+     the background of the OUTER container; the starry panel sits inside it. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#0D2743" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/frame_panel" />
+</layer-list>
