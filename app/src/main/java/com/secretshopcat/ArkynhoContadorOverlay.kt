@@ -65,7 +65,9 @@ class ArkynhoContadorOverlay(
     val alturaPainel: Int get() = lockedHeight
 
     companion object {
-        fun larguraPara(horizontalRef: Int): Int = (horizontalRef * 0.215f).toInt()
+        // Moldura mais estreita (v2.17, marcação do Ronald): 475px na
+        // referência, aproximando ícones e números sem apertar o ouro.
+        fun larguraPara(horizontalRef: Int): Int = (horizontalRef * 0.175f).toInt()
         fun alturaPara(verticalRef: Int): Int = (verticalRef * 0.60f).toInt()
 
         /** Ícones um pouco menores (v2.15): 88px no aparelho de

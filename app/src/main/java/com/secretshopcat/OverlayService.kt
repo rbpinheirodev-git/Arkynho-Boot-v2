@@ -11,7 +11,6 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
@@ -124,6 +123,7 @@ class OverlayService : Service() {
     private lateinit var goalBookInput: EditText
     private lateinit var goalMedalInput: EditText
     private lateinit var goldInput: EditText
+    private lateinit var confirmFrame: ImageView
     private var typingView: EditText? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -403,7 +403,9 @@ class OverlayService : Service() {
         // ele não cresce; em telas menores encolhe proporcionalmente e
         // uiScale reduz textos/detalhes na mesma proporção.
         val effLongSide = minOf(longSide, REFERENCE_LONG_SIDE_PX)
-        val lockedWidth = (effLongSide * 0.44f).toInt()
+        // Painel menor (v2.17, retângulo vermelho do Ronald): 36% do
+        // lado maior em vez de 44%; uiScale acompanha e encolhe textos.
+        val lockedWidth = (effLongSide * 0.36f).toInt()
         uiScale = minOf(1f, lockedWidth.toFloat() / (REFERENCE_LONG_SIDE_PX * 0.44f))
         val lockedHeight = (lockedWidth * 832 / 1184).toInt()
         // Limites da área interna (céu estrelado, dentro da moldura).
@@ -598,15 +600,18 @@ class OverlayService : Service() {
             Triple(goldInput, R.drawable.counter_gold, "Gold")
         )) {
             val col = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                // Ícone menor acima e caixa larga abaixo (v2.17,
+                // marcações preta/amarela do Ronald).
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
             }
             col.addView(ImageView(this).apply {
                 setImageResource(iconeRes)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = descricao
-            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(4) })
-            col.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(4) })
+            input.setSingleLine(true)
+            col.addView(input, LinearLayout.LayoutParams(-1, dp(48)))
             recursosRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         }
         settingsBox.addView(recursosRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
@@ -653,18 +658,23 @@ class OverlayService : Service() {
         // dourada são os mesmos dos botões do painel. Texto fixo em
         // português, como o título "CONFIGURAÇÕES" da lista.
         confirmBtn = label("Confirmar", 12f * uiScale, Color.WHITE, true).apply {
-            // Mesma borda do Kyuu! (v2.16): vidro azul celeste com a
-            // moldura dourada ornamentada por cima, como a moldura
-            // desenhada sobre o botão Kyuu! no painel.
-            background = LayerDrawable(arrayOf(
-                bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt()),
-                getDrawable(R.drawable.frame_btn_short)!!
-            ))
+            // Vidro azul celeste igual ao Kyuu!; a moldura dourada
+            // ornamentada vai como camada separada por cima (v2.17):
+            // como fundo, o padding do 9-patch escondia o texto.
+            background = bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt())
+            setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
             setShadowLayer(2f, 0f, 1f, Color.BLACK)
             setOnClickListener { toggleOptions() }
         }
         optionsRoot.addView(confirmBtn)
+        confirmFrame = ImageView(this).apply {
+            setImageResource(R.drawable.frame_btn_short)
+            scaleType = ImageView.ScaleType.FIT_XY
+            isClickable = false
+            isFocusable = false
+        }
+        optionsRoot.addView(confirmFrame)
         optionsRoot.addView(settingsScroll)
         showStonesNote()
 
@@ -818,6 +828,12 @@ class OverlayService : Service() {
             // asas da parte de baixo da moldura (eles começam por volta
             // de 82% da altura; a rolagem termina em 81,5%).
             confirmBtn.layoutParams = FrameLayout.LayoutParams(
+                (optW * 0.35f).toInt(), (optH * 0.06f).toInt()
+            ).apply {
+                leftMargin = (optW * 0.43f).toInt()
+                topMargin = (optH * 0.24f).toInt()
+            }
+            confirmFrame.layoutParams = FrameLayout.LayoutParams(
                 (optW * 0.35f).toInt(), (optH * 0.06f).toInt()
             ).apply {
                 leftMargin = (optW * 0.43f).toInt()
