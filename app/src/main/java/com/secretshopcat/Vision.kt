@@ -41,33 +41,43 @@ object Vision {
 
     /** Best template match inside the region: score and centre point (in frame coordinates). */
     fun bestMatch(frame: Mat, region: IntArray, model: Mat, scales: DoubleArray = doubleArrayOf(1.0)): Match {
+        if (frame.empty() || model.empty()) return Match(-1.0, 0, 0)
         val area = crop(frame, region)
         var best = Match(-1.0, 0, 0)
-        for (scale in scales) {
-            val m = modelInScale(model, scale)
-            if (area.rows() < m.rows() || area.cols() < m.cols()) continue
-            val res = Mat()
-            Imgproc.matchTemplate(area, m, res, Imgproc.TM_CCOEFF_NORMED)
-            val (s, loc) = score(res)
-            res.release()
-            if (s > best.score) {
-                best = Match(s, region[0] + loc.x.toInt() + m.cols() / 2, region[1] + loc.y.toInt() + m.rows() / 2)
+        try {
+            for (scale in scales) {
+                val m = modelInScale(model, scale)
+                if (m.empty() || area.rows() < m.rows() || area.cols() < m.cols()) continue
+                val res = Mat()
+                try {
+                    Imgproc.matchTemplate(area, m, res, Imgproc.TM_CCOEFF_NORMED)
+                    val (s, loc) = score(res)
+                    if (s > best.score) {
+                        best = Match(s, region[0] + loc.x.toInt() + m.cols() / 2, region[1] + loc.y.toInt() + m.rows() / 2)
+                    }
+                    if (s >= CERTAIN_SCORE || s < DISCARD_SCORE) break
+                } finally {
+                    res.release()
+                }
             }
-            if (s >= CERTAIN_SCORE || s < DISCARD_SCORE) break
+        } finally {
+            area.release()
         }
         return best
     }
 
     fun greenFraction(frame: Mat, region: IntArray): Double {
+        if (frame.empty()) return 0.0
         val area = crop(frame, region)
-        if (area.total() == 0L) return 0.0
-        val hsv = Mat()
-        Imgproc.cvtColor(area, hsv, Imgproc.COLOR_BGR2HSV)
-        val mask = Mat()
-        Core.inRange(hsv, Scalar(35.0, 80.0, 70.0), Scalar(90.0, 255.0, 255.0), mask)
-        val frac = Core.countNonZero(mask).toDouble() / mask.total().toDouble()
-        hsv.release(); mask.release()
-        return frac
+        val hsv = Mat(); val mask = Mat()
+        try {
+            if (area.total() == 0L) return 0.0
+            Imgproc.cvtColor(area, hsv, Imgproc.COLOR_BGR2HSV)
+            Core.inRange(hsv, Scalar(35.0, 80.0, 70.0), Scalar(90.0, 255.0, 255.0), mask)
+            return Core.countNonZero(mask).toDouble() / mask.total().toDouble()
+        } finally {
+            hsv.release(); mask.release(); area.release()
+        }
     }
 
     fun findItem(frame: Mat, model: Mat, threshold: Double): Match? {
@@ -110,17 +120,22 @@ object Vision {
     }
 
     fun listDiff(a: Mat, b: Mat): Double {
+        if (a.empty() || b.empty()) return Double.MAX_VALUE
         val pa = crop(a, LIST_REGION)
         val pb = crop(b, LIST_REGION)
         val d = Mat()
-        Core.absdiff(pa, pb, d)
-        val m = Core.mean(d)
-        d.release()
-        return (m.`val`[0] + m.`val`[1] + m.`val`[2]) / 3.0
+        try {
+            Core.absdiff(pa, pb, d)
+            val m = Core.mean(d)
+            return (m.`val`[0] + m.`val`[1] + m.`val`[2]) / 3.0
+        } finally {
+            d.release(); pa.release(); pb.release()
+        }
     }
 
     /** Score of the row that changed the most (grayscale, so dimming alone does not count as a new list). */
     fun listSimilarity(a: Mat, b: Mat): Double {
+        if (a.empty() || b.empty()) return 0.0
         var worst = 1.0
         for (band in ROW_BANDS) {
             val r = intArrayOf(ICON_AND_NAME_X1, band[0], ICON_AND_NAME_X2, band[1])
@@ -139,12 +154,16 @@ object Vision {
 
     /** A single-colour image means the capture is not seeing the game (e.g. a protected/black screen). */
     fun isBlank(frame: Mat): Boolean {
+        if (frame.empty()) return true
         val gray = Mat()
-        Imgproc.cvtColor(frame, gray, Imgproc.COLOR_BGR2GRAY)
         val mean = MatOfDouble(); val std = MatOfDouble()
-        Core.meanStdDev(gray, mean, std)
-        gray.release()
-        return std.toArray()[0] < 2.0
+        try {
+            Imgproc.cvtColor(frame, gray, Imgproc.COLOR_BGR2GRAY)
+            Core.meanStdDev(gray, mean, std)
+            return std.toArray()[0] < 2.0
+        } finally {
+            gray.release(); mean.release(); std.release()
+        }
     }
 
     @Suppress("unused")

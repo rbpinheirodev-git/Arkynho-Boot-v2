@@ -31,6 +31,25 @@ class Capturer(
     @Volatile private var rendered: Mat? = null
     @Volatile private var renderedRect: IntArray? = null
 
+    // Anel de frames entregues ao bot (v2.21): cada captura ocupa um
+    // slot e só libera o frame de 6 capturas atrás. Antes, o frame
+    // anterior era liberado na captura seguinte enquanto o bot ainda
+    // o usava (comparações antes/depois) — usar Mat liberado no
+    // OpenCV derruba o processo. Também limita a memória: no máximo
+    // 6 frames vivos, sem clones vazando a cada leitura.
+    private val slots = arrayOfNulls<Mat>(6)
+    private var slotAtual = 0
+    private fun guardarNoAnel(frame: Mat): Mat {
+        val i = slotAtual
+        slotAtual = (slotAtual + 1) % slots.size
+        val antigo = slots[i]
+        slots[i] = frame
+        if (antigo != null && antigo !== frame && antigo !== rendered) {
+            try { antigo.release() } catch (_: Throwable) {}
+        }
+        return frame
+    }
+
     /** Result of auto fit: true = game stretched over the whole screen, false = centred 16:9, null = not decided yet. */
     @Volatile var autoStretch: Boolean? = null
 
@@ -107,10 +126,10 @@ class Capturer(
             val prevRaw = raw
             raw = copy
             try { prevRaw?.release() } catch (_: Exception) {}
-            val prevRendered = rendered
+            // Não libera o rendered aqui: ele pode estar em uso pelo
+            // bot; o anel de frames cuida da liberação segura.
             rendered = null
             renderedRect = null
-            try { prevRendered?.release() } catch (_: Exception) {}
         } finally {
             image.close()
         }
@@ -131,7 +150,7 @@ class Capturer(
 
     /** Cuts the given screen area out of the newest frame and resizes it to the 1769x995 game frame. */
     private fun render(g: IntArray): Mat {
-        val full = raw!!
+        val full = raw ?: throw Stop("Screen capture gave no image. Reopen the app and allow screen capture again.")
         val x = g[0].coerceIn(0, (full.cols() - 1).coerceAtLeast(0))
         val y = g[1].coerceIn(0, (full.rows() - 1).coerceAtLeast(0))
         val cw = g[2].coerceAtLeast(1).coerceAtMost((full.cols() - x).coerceAtLeast(1))
@@ -168,14 +187,12 @@ class Capturer(
         val g = gameRect
         val cached = rendered
         if (cached != null && !cached.empty() && renderedRect != null && renderedRect.contentEquals(g)) {
-            return cached.clone()
+            return cached
         }
         val out = render(g)
-        val prev = rendered
         rendered = out
         renderedRect = g.clone()
-        try { prev?.release() } catch (_: Exception) {}
-        return out.clone()
+        return guardarNoAnel(out)
     }
 
     /**
@@ -223,8 +240,11 @@ class Capturer(
         try { display?.release() } catch (_: Exception) {}
         try { reader?.close() } catch (_: Exception) {}
         try { projection.stop() } catch (_: Exception) {}
-        try { raw?.release() } catch (_: Exception) {}
-        try { rendered?.release() } catch (_: Exception) {}
+        try { raw?.release() } catch (_: Throwable) {}
+        for (i in slots.indices) {
+            try { slots[i]?.release() } catch (_: Throwable) {}
+            slots[i] = null
+        }
         raw = null
         rendered = null
         renderedRect = null

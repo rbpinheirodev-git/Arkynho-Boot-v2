@@ -1016,7 +1016,7 @@ class OverlayService : Service() {
     private fun jit(range: Int) = rnd.nextInt(range * 2 + 1) - range
 
     private fun io() = object : GameIO {
-        val cap = capturer!!
+        val cap = capturer ?: throw Stop(tr("st_cantlook"))
         override fun capture(): Mat {
             if (stopFlag) throw UserStop()
             return cap.capture()
@@ -1229,8 +1229,10 @@ class OverlayService : Service() {
             } catch (e: Stop) {
                 saveShot("stopped")
                 message = (e.message ?: tr("st_stopped")) + "\n" + bot.summary(); color = BAD
-            } catch (e: Exception) {
-                saveShot("error")
+            } catch (e: Throwable) {
+                // Erro nativo do OpenCV não é Exception (v2.21): sem
+                // isto ele escapava e fechava o bot em silêncio.
+                try { saveShot("error") } catch (_: Throwable) {}
                 message = tr("st_broke", "err" to (e.javaClass.simpleName + " " + (e.message ?: ""))) + "\n" + bot.summary(); color = BAD
             }
             try {

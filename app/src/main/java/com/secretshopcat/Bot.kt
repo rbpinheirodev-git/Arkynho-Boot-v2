@@ -50,6 +50,25 @@ class Bot(
     private var stoneLimit: Int? = null
     private var firstRefresh = true
 
+    /** Captura com recuperação (v2.21): falha pontual de leitura
+        (frame nulo/vazio, erro nativo do OpenCV) tenta de novo em vez
+        de derrubar a run; Stop/UserStop passam direto. */
+    private fun capturarSeguro(): Mat {
+        var ultimoErro: Throwable? = null
+        for (tentativa in 0 until 4) {
+            try {
+                val frame = io.capture()
+                if (!frame.empty()) return frame
+            } catch (e: Stop) {
+                throw e
+            } catch (e: Throwable) {
+                ultimoErro = e
+            }
+            if (tentativa < 3) io.wait(0.15)
+        }
+        throw Stop("Falha ao ler a tela (${ultimoErro?.javaClass?.simpleName ?: "frame vazio"}). Toque em Kyuu! para tentar de novo.")
+    }
+
     fun bought(item: Item): Int = purchases[item] ?: 0
 
     fun goldSpent(): Int = items.sumOf { it.price * bought(it) }
@@ -218,11 +237,11 @@ class Bot(
     /** Waits for the list to stop moving. Returns the frame and whether it reached what it should. */
     private fun stableFrame(ready: ((Mat) -> Boolean)? = null, tries: Int = 60): Pair<Mat, Boolean> {
         val pairs = if (ready != null) 1 else 2
-        var previous = io.capture()
+        var previous = capturarSeguro()
         var same = 0
         for (i in 0 until tries) {
             io.wait(0.02)
-            val current = io.capture()
+            val current = capturarSeguro()
             same = if (Vision.listDiff(previous, current) < LIST_STILL_THRESHOLD) same + 1 else 0
             if (same >= pairs && (ready == null || ready(current))) return Pair(current, true)
             previous = current
@@ -231,12 +250,12 @@ class Bot(
     }
 
     private fun firmFrame(): Mat {
-        var frame = io.capture()
+        var frame = capturarSeguro()
         val start = now()
         var stillSince = start
         while (true) {
             io.wait(0.02)
-            val fresh = io.capture()
+            val fresh = capturarSeguro()
             val t = now()
             if (Vision.listDiff(frame, fresh) >= LIST_STILL_THRESHOLD) stillSince = t
             frame = fresh
@@ -254,7 +273,7 @@ class Bot(
             val begin = now()
             while (now() - begin < PAUSE_SECONDS) {
                 io.wait(0.5)
-                f = io.capture()
+                f = capturarSeguro()
                 if (!Vision.isBlank(f) && inShop(f)) break
             }
             if (!inShop(f)) throw Stop(tr("b_notopen"))
@@ -294,10 +313,10 @@ class Bot(
             // The dialog fades in: give it longer to show up before giving up.
             for (i in 0 until 60) {
                 io.wait(0.01)
-                if (Vision.bestMatch(io.capture(), DIALOG_REGION, model, SCALES).score >= OPEN_BUTTON_THRESHOLD) {
+                if (Vision.bestMatch(capturarSeguro(), DIALOG_REGION, model, SCALES).score >= OPEN_BUTTON_THRESHOLD) {
                     io.wait(BUTTON_WAIT)
                     humanPause(0.04, 0.10)
-                    val frame = io.capture()
+                    val frame = capturarSeguro()
                     val m = Vision.bestMatch(frame, DIALOG_REGION, model, SCALES)
                     if (m.score >= DIALOG_BUTTON_THRESHOLD) return Pair(intArrayOf(m.x + dx, m.y), frame)
                 }
@@ -316,7 +335,7 @@ class Bot(
         var stuck = false
         while (now() - start < SERVER_SECONDS) {
             io.wait(0.01)
-            val frame = io.capture()
+            val frame = capturarSeguro()
             if (isFree(frame)) return
             if (now() - last < SECONDS_PER_CLICK) continue
             if (Vision.bestMatch(frame, DIALOG_REGION, model, SCALES).score >= DIALOG_BUTTON_THRESHOLD) {
@@ -349,7 +368,7 @@ class Bot(
         while (now() - start < SERVER_SECONDS) {
             attempt++
             io.wait(0.02)
-            val f = io.capture()
+            val f = capturarSeguro()
             if (isFree(f)) {
                 if (!buyButtonActive(f, yIcon)) {
                     purchases[item] = bought(item) + 1
@@ -377,7 +396,7 @@ class Bot(
     }
 
     private fun scrollDown(): Mat {
-        var after: Mat = io.capture()
+        var after: Mat = capturarSeguro()
         for (attempt in 0 until 3) {
             if (attempt > 0) {
                 log(tr("b_listend"))
@@ -434,7 +453,7 @@ class Bot(
             val t = now()
             if (missing.isEmpty() || t >= deadline || t - start >= SECONDS_UNTIL_STOPPED) return frame
             io.wait(0.02)
-            val fresh = io.capture()
+            val fresh = capturarSeguro()
             if (Vision.listDiff(frame, fresh) >= LIST_STILL_THRESHOLD) deadline = now() + seconds
             frame = fresh
         }
@@ -461,13 +480,13 @@ class Bot(
             // The popup may have been confirmed already (by the user) or
             // missed while it was open: only fail if the list did not
             // actually change. If it changed, the refresh happened — carry on.
-            val f = io.capture()
+            val f = capturarSeguro()
             if (Vision.listSimilarity(before, f) >= LIST_OTHER_THRESHOLD) throw e
         }
         val start = now()
         while (now() - start < SERVER_SECONDS) {
             io.wait(0.01)
-            val frame = io.capture()
+            val frame = capturarSeguro()
             if (isFree(frame) && Vision.listSimilarity(before, frame) < LIST_OTHER_THRESHOLD) {
                 refreshes++
                 newList = true
