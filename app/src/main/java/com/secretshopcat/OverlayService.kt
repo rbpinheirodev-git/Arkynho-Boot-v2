@@ -78,6 +78,7 @@ class OverlayService : Service() {
     @Volatile private var stopFlag = false
     @Volatile private var activeBot: Bot? = null
     @Volatile private var working = false
+    @Volatile private var looking = false
 
     // views — the root IS the panel (a LinearLayout, the original itu's
     // bot structure). No FrameLayout wrapper, no complete background image,
@@ -121,6 +122,7 @@ class OverlayService : Service() {
     private lateinit var stonesNote: TextView
     private lateinit var goalBookInput: EditText
     private lateinit var goalMedalInput: EditText
+    private lateinit var goldInput: EditText
     private var typingView: EditText? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -274,8 +276,9 @@ class OverlayService : Service() {
         aoTocar: (() -> Boolean?)?
     ): View {
         val celula = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            // Ícone com a marca de seleção ao lado direito (v2.15).
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
             setPadding(dp(4), dp(4), dp(4), dp(2))
             contentDescription = descricao
             isClickable = true
@@ -292,7 +295,7 @@ class OverlayService : Service() {
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             gravity = Gravity.CENTER
             setShadowLayer(3f, 0f, 1f, Color.BLACK)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(22))
+            layoutParams = LinearLayout.LayoutParams(dp(22), -1)
         }
         fun aplicarEstado(selecionado: Boolean?) {
             icone.alpha = if (selecionado == false) 0.35f else 1f
@@ -337,18 +340,9 @@ class OverlayService : Service() {
                 marginStart = dp(3); marginEnd = dp(3)
             })
         }
-        val celulaPedras = celulaIconeOpcoes(
-            iconeRes = R.drawable.counter_skystone,
-            tamanhoIcone = tamanhoIcone,
-            descricao = tr("skystones"),
-            selecionadoInicial = null
-        ) {
-            enableTyping(true, stonesInput)
-            null
-        }
-        linha.addView(celulaPedras, LinearLayout.LayoutParams(0, -2, 1f).apply {
-            marginStart = dp(3); marginEnd = dp(3)
-        })
+        // Skystone saiu da linha de botões (v2.15): virou caixa de
+        // input abaixo, ao lado da caixa de Gold, para não parecer
+        // mais um botão clicável.
         return linha
     }
 
@@ -535,15 +529,12 @@ class OverlayService : Service() {
         frame.addView(boxInner, FrameLayout.LayoutParams((innerWidth - boxX * 2).coerceAtLeast(1), boxH).apply {
             leftMargin = innerLeft + boxX; topMargin = boxTop
         })
-        // Janela: tamanho travado, centralizada (ou posição arrastada salva).
+        // Janela: tamanho travado, iniciando no canto superior
+        // esquerdo (v2.15; antes iniciava no centro). Arrastar continua
+        // funcionando durante a sessão.
         rootParams = layoutParams().apply { width = lockedWidth; height = lockedHeight }
-        if (settings.panelX >= 0 && settings.panelY >= 0) {
-            rootParams.x = settings.panelX.coerceIn(0, maxOf(0, dm.widthPixels - dp(120)))
-            rootParams.y = settings.panelY.coerceIn(0, maxOf(0, dm.heightPixels - dp(120)))
-        } else {
-            rootParams.x = (dm.widthPixels - lockedWidth) / 2
-            rootParams.y = (dm.heightPixels - lockedHeight) / 2
-        }
+        rootParams.x = dp(8)
+        rootParams.y = dp(8)
         makeDraggable(dragHandle, rootParams, root, null) { settings.panelX = rootParams.x; settings.panelY = rootParams.y }
 
 
@@ -557,14 +548,16 @@ class OverlayService : Service() {
             setPadding(0, 0, 0, dp(12))
         }
         // Título das opções, como no rascunho: dourado centralizado, rola junto com a lista.
-        settingsBox.addView(label("CONFIGURAÇÕES", 15f, 0xFFFFF3C4.toInt(), true).apply {
+        settingsBox.addView(label("CONFIGURAÇÕES", 13.5f, 0xFFFFF3C4.toInt(), true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(16))
         })
         // Sem nomes: lista horizontal só com os ícones do layout
         // contador, no mesmo tamanho que têm lá (3 itens selecionáveis
         // + pedras celestes). O campo de quantidade vem logo abaixo.
-        val tamanhoIconeOpcoes = ArkynhoContadorOverlay.tamanhoIconePara(longSide)
+        // Tamanho aprovado dos ícones das Opções (97px na referência);
+        // a redução da v2.15 vale só para o contador do hide.
+        val tamanhoIconeOpcoes = (longSide * 0.036f).toInt().coerceAtLeast(22)
         settingsBox.addView(listaIconesOpcoes(tamanhoIconeOpcoes), LinearLayout.LayoutParams(-1, -2))
         stonesInput = EditText(this).apply {
             setText(settings.stones.toString())
@@ -590,7 +583,28 @@ class OverlayService : Service() {
                 override fun afterTextChanged(s: Editable?) { showStonesNote() }
             })
         }
-        settingsBox.addView(stonesInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        // Skystone e Gold como caixas de input lado a lado (v2.15), do
+        // tamanho das caixas de "parar antes (opcional)", cada uma com
+        // seu ícone. Gold vazio = sem limite de ouro na run.
+        goldInput = goalField(settings.goldLimit, 9)
+        val recursosRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((input, iconeRes, descricao) in listOf(
+            Triple(stonesInput, R.drawable.counter_skystone, tr("skystones")),
+            Triple(goldInput, R.drawable.counter_gold, "Gold")
+        )) {
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            col.addView(ImageView(this).apply {
+                setImageResource(iconeRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = descricao
+            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(4) })
+            col.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            recursosRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        }
+        settingsBox.addView(recursosRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         stonesNote = label("", 11f, MUTED).apply { gravity = Gravity.END }
         settingsBox.addView(stonesNote)
         settingsBox.addView(label(tr("goal_title"), 12f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
@@ -647,7 +661,7 @@ class OverlayService : Service() {
     }
 
     /** Small number box for an optional goal (empty = no goal). */
-    private fun goalField(value: Int) = EditText(this).apply {
+    private fun goalField(value: Int, maxDigitos: Int = 6) = EditText(this).apply {
         if (value > 0) setText(value.toString())
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
         setTextColor(GOLD)
@@ -657,7 +671,7 @@ class OverlayService : Service() {
         inputType = InputType.TYPE_CLASS_NUMBER
         imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         gravity = Gravity.CENTER
-        filters = arrayOf(InputFilter.LengthFilter(6))
+        filters = arrayOf(InputFilter.LengthFilter(maxDigitos))
         setBackgroundResource(R.drawable.bg_arky_input)
         setPadding(dp(6), dp(5), dp(6), dp(5))
         setSelectAllOnFocus(true)
@@ -671,6 +685,7 @@ class OverlayService : Service() {
     private fun saveGoals() {
         settings.goalBookmark = goalBookInput.text.toString().toIntOrNull() ?: 0
         settings.goalMedal = goalMedalInput.text.toString().toIntOrNull() ?: 0
+        settings.goldLimit = goldInput.text.toString().toIntOrNull() ?: 0
     }
 
     /** As opções normalmente nunca tomam o foco (para o jogo ficar com
@@ -1111,7 +1126,7 @@ class OverlayService : Service() {
         val goals = HashMap<Item, Int>()
         if (settings.goalBookmark > 0) goals[ITEMS[0]] = settings.goalBookmark
         if (settings.goalMedal > 0) goals[ITEMS[1]] = settings.goalMedal
-        val limits = Limits(stones = settings.stones, units = goals)
+        val limits = Limits(stones = settings.stones, gold = settings.goldLimit.takeIf { it > 0 }, units = goals)
         val io = io()
         botThread = Thread {
             val bot = Bot(io, models, screens, items, settings.safeMode) { msg -> ui.post { setStatus(msg, TEXT) } }
@@ -1154,14 +1169,27 @@ class OverlayService : Service() {
     }
 
     /** Dry run: checks what the bot sees, taps nothing, saves an annotated picture.
-        If the Secret Shop is not open, it only says so — the panel stays put. */
+        If the Secret Shop is not open, it only says so — the panel stays put.
+        v2.15: o Espiar fechava o app sozinho. Correções: (1) guarda
+        contra toques repetidos — cada toque abria uma thread nova e
+        várias capturas/detecções simultâneas nos mesmos modelos do
+        OpenCV derrubavam o processo; (2) captura nula vira mensagem em
+        vez de "!!"; (3) captura qualquer Throwable (erro nativo do
+        OpenCV não é Exception e escapava do catch antigo, matando o
+        serviço); (4) salvar a imagem anotada nunca derruba o fluxo. */
     private fun look() {
-        if (working) return
+        if (working || looking) return
+        val cap = capturer
+        if (cap == null) {
+            setStatus(tr("st_cantlook"), BAD)
+            return
+        }
+        looking = true
         Thread {
             var frame: Mat? = null
             var shot: Mat? = null
             try {
-                frame = capturer!!.capture()
+                frame = cap.capture()
                 val bot = Bot(io(), models, screens, ITEMS.filter { settings.itemOn(it) }) {}
                 if (!bot.shopOpen(frame)) {
                     ui.post { setStatus(tr("look_not_shop"), BAD) }
@@ -1171,15 +1199,16 @@ class OverlayService : Service() {
                 val (text, marks) = bot.look(frame)
                 shot = frame.clone()
                 for (m in marks) Imgproc.circle(shot, Point(m[0].toDouble(), m[1].toDouble()), 18, Scalar(0.0, 0.0, 255.0), 3)
-                val path = saveMat(shot, "look")
+                val path = try { saveMat(shot, "look") } catch (_: Throwable) { null }
                 ui.post { setStatus(text + (path?.let { "\n" + tr("st_saved", "path" to it) } ?: ""), TEXT) }
             } catch (e: Stop) {
                 ui.post { setStatus(e.message ?: tr("st_cantlook"), BAD) }
-            } catch (e: Exception) {
-                ui.post { setStatus(tr("st_error", "msg" to (e.message ?: "")), BAD) }
+            } catch (e: Throwable) {
+                ui.post { setStatus(tr("st_error", "msg" to (e.message ?: e.javaClass.simpleName)), BAD) }
             } finally {
-                try { shot?.release() } catch (_: Exception) {}
-                try { frame?.release() } catch (_: Exception) {}
+                looking = false
+                try { shot?.release() } catch (_: Throwable) {}
+                try { frame?.release() } catch (_: Throwable) {}
             }
         }.also { it.isDaemon = true; it.start() }
     }
@@ -1187,7 +1216,7 @@ class OverlayService : Service() {
     /** Auto fit: let the capturer work out how the game sits on this screen. Never blocks a run if it fails. */
     private fun fitScreen() {
         if (!settings.auto) return
-        try { capturer?.autoFit(screens.getValue("shop")) } catch (_: Exception) {}
+        try { capturer?.autoFit(screens.getValue("shop")) } catch (_: Throwable) {}
     }
 
     /** A notification (with the default sound) when a run ends on its own. */

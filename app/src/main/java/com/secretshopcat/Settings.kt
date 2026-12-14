@@ -36,6 +36,12 @@ class Settings(context: Context) {
         get() = p.getInt("goal_medal", 0)
         set(v) = p.edit().putInt("goal_medal", v.coerceIn(0, 999_999)).apply()
 
+    /** Optional gold budget for a run (0 = no gold limit). The bot
+     *  already honoured Limits.gold; v2.15 adds the input box. */
+    var goldLimit: Int
+        get() = p.getInt("gold_limit", 0)
+        set(v) = p.edit().putInt("gold_limit", v.coerceIn(0, 999_999_999)).apply()
+
     /** Where the floating panel was left (-1 = never moved). */
     var panelX: Int
         get() = p.getInt("panel_x", -1)

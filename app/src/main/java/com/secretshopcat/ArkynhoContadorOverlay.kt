@@ -68,9 +68,11 @@ class ArkynhoContadorOverlay(
         fun larguraPara(horizontalRef: Int): Int = (horizontalRef * 0.215f).toInt()
         fun alturaPara(verticalRef: Int): Int = (verticalRef * 0.60f).toInt()
 
-        /** Mesmo tamanho de ícone de antes da redução geral do painel. */
+        /** Ícones um pouco menores (v2.15): 88px no aparelho de
+         *  referência, contra 97px de antes. Só o contador muda; os
+         *  ícones das Opções mantêm o tamanho aprovado. */
         fun tamanhoIconePara(horizontalRef: Int): Int =
-            (horizontalRef * 0.036f).toInt().coerceAtLeast(22)
+            (horizontalRef * 0.0325f).toInt().coerceAtLeast(22)
     }
 
     fun exibir(
