@@ -552,10 +552,12 @@ class OverlayService : Service() {
             // é o fundo da janela, então a moldura fica fixa enquanto as
             // configurações rolam dentro da área dela. Só um respiro
             // embaixo para o último item não colar no fim da rolagem.
-            setPadding(0, 0, 0, dp(12))
+            // Respiro lateral (v2.18): ícones dos itens não colam na
+            // borda esquerda nem parecem cortados.
+            setPadding(dp(10), 0, dp(10), dp(12))
         }
         // Título das opções, como no rascunho: dourado centralizado, rola junto com a lista.
-        settingsBox.addView(label("CONFIGURAÇÕES", 13.5f, 0xFFFFF3C4.toInt(), true).apply {
+        settingsBox.addView(label("CONFIGURAÇÕES", 12f, 0xFFFFF3C4.toInt(), true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(16))
         })
@@ -596,22 +598,28 @@ class OverlayService : Service() {
         goldInput = goalField(settings.goldLimit, 9)
         val recursosRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((input, iconeRes, descricao) in listOf(
-            Triple(stonesInput, R.drawable.counter_skystone, tr("skystones")),
-            Triple(goldInput, R.drawable.counter_gold, "Gold")
+            Triple(stonesInput, R.drawable.counter_skystone, "Quantidade de Skystone"),
+            Triple(goldInput, R.drawable.counter_gold, "Quantidade de Gold (ouro)")
         )) {
             val col = LinearLayout(this).apply {
-                // Ícone menor acima e caixa larga abaixo (v2.17,
-                // marcações preta/amarela do Ronald).
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
             }
-            col.addView(ImageView(this).apply {
+            // Texto descritivo com o ícone (v2.18), no padrão dos
+            // rótulos de "parar antes (opcional)".
+            val cabecalho = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            cabecalho.addView(ImageView(this).apply {
                 setImageResource(iconeRes)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = descricao
-            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(4) })
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(4) })
+            cabecalho.addView(label(descricao, 11f, MUTED))
+            col.addView(cabecalho)
             input.setSingleLine(true)
-            col.addView(input, LinearLayout.LayoutParams(-1, dp(48)))
+            // Mesmo tamanho das caixas de "parar antes" (v2.18).
+            col.addView(input, LinearLayout.LayoutParams(-1, -2))
             recursosRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         }
         settingsBox.addView(recursosRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
@@ -833,11 +841,14 @@ class OverlayService : Service() {
                 leftMargin = (optW * 0.43f).toInt()
                 topMargin = (optH * 0.24f).toInt()
             }
+            // Moldura EXTERNA (v2.18): maior que o botão em todos os
+            // lados, como a moldura do Kyuu! por fora do preenchimento,
+            // sem ficar comprimida dentro dele.
             confirmFrame.layoutParams = FrameLayout.LayoutParams(
-                (optW * 0.35f).toInt(), (optH * 0.06f).toInt()
+                (optW * 0.43f).toInt(), (optH * 0.078f).toInt()
             ).apply {
-                leftMargin = (optW * 0.43f).toInt()
-                topMargin = (optH * 0.24f).toInt()
+                leftMargin = (optW * 0.39f).toInt()
+                topMargin = (optH * 0.231f).toInt()
             }
             settingsScroll.layoutParams = FrameLayout.LayoutParams(
                 (optW * 0.72f).toInt(), (optH * 0.49f).toInt()
