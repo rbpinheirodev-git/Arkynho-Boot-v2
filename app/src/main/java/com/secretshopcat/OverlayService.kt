@@ -286,7 +286,11 @@ class OverlayService : Service() {
         val icone = ImageView(this).apply {
             setImageResource(iconeRes)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(tamanhoIcone, tamanhoIcone)
+            // Compensa a largura da marca à direita (v2.25): o ícone
+            // fica visualmente centrado na caixa, não puxado p/ esquerda.
+            layoutParams = LinearLayout.LayoutParams(tamanhoIcone, tamanhoIcone).apply {
+                marginStart = dp(11)
+            }
         }
         val marca = TextView(this).apply {
             text = "✓"
@@ -702,13 +706,11 @@ class OverlayService : Service() {
             // estilo de botão do layout parado/rodando — vidro azul
             // celeste, borda dourada fina, cantos arredondados, sem
             // moldura ornamentada por cima.
-            // Borda externa sem distorção (v2.23): moldura como camada
-            // do fundo, no mesmo retângulo do botão (o 9-patch estica
-            // só o meio); padding zerado para o texto não sumir.
-            background = android.graphics.drawable.LayerDrawable(arrayOf(
-                bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt()),
-                getDrawable(R.drawable.frame_btn_short)!!
-            ))
+            // Sem moldura ornamentada (v2.25, pedido do Ronald): a
+            // borda do Espiar é desenhada na imagem do painel e não
+            // existe como asset separado; a moldura por cima ficava
+            // interna/distorcida. Fica o mesmo fundo/borda do Kyuu!.
+            background = bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt())
             setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
             setShadowLayer(2f, 0f, 1f, Color.BLACK)
