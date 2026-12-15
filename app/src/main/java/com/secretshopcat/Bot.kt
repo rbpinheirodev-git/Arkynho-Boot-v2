@@ -304,12 +304,20 @@ class Bot(
     // ---------- confirmation windows ----------
 
     private fun openDialog(point: IntArray, model: Mat, dx: Int, action: String): Pair<IntArray, Mat> {
+        var melhorScore = 0.0
+        var melhorPonto: IntArray? = null
+        var melhorFrame: Mat? = null
         for (attempt in 0 until 3) {
             // Diálogo já aberto (ex.: primeira renovação, clique
             // anterior abriu mas a leitura falhou): confirma direto,
             // sem clicar de novo no botão atrás do diálogo (v2.22).
             val jaAberto = capturarSeguro()
             val mAberto = Vision.bestMatch(jaAberto, DIALOG_REGION, model, SCALES)
+            if (mAberto.score > melhorScore) {
+                melhorScore = mAberto.score
+                melhorPonto = intArrayOf(mAberto.x + dx, mAberto.y)
+                melhorFrame = jaAberto
+            }
             if (mAberto.score >= DIALOG_BUTTON_THRESHOLD) {
                 return Pair(intArrayOf(mAberto.x + dx, mAberto.y), jaAberto)
             }
@@ -323,7 +331,12 @@ class Bot(
             // o diálogo da primeira renovação durante o fade-in.
             for (i in 0 until 90) {
                 io.wait(0.01)
-                if (Vision.bestMatch(capturarSeguro(), DIALOG_REGION, model, SCALES).score >= DIALOG_BUTTON_THRESHOLD) {
+                val mEspera = Vision.bestMatch(capturarSeguro(), DIALOG_REGION, model, SCALES)
+                if (mEspera.score > melhorScore) {
+                    melhorScore = mEspera.score
+                    melhorPonto = intArrayOf(mEspera.x + dx, mEspera.y)
+                }
+                if (mEspera.score >= DIALOG_BUTTON_THRESHOLD) {
                     io.wait(BUTTON_WAIT)
                     humanPause(0.04, 0.10)
                     val frame = capturarSeguro()
@@ -332,7 +345,16 @@ class Bot(
                 }
             }
         }
-        throw Stop(tr("b_nopopup", "action" to action))
+        // Reserva (v2.29): diálogo aberto mas modelo abaixo do
+        // limiar — clica no melhor ponto encontrado em vez de parar
+        // com o diálogo aberto. Score registrado p/ diagnóstico.
+        val ponto = melhorPonto
+        val frameReserva = melhorFrame
+        if (ponto != null && frameReserva != null && melhorScore >= 0.55) {
+            log("Confirmar por reserva (score ${"%.2f".format(melhorScore)})")
+            return Pair(ponto, frameReserva)
+        }
+        throw Stop(tr("b_nopopup", "action" to action) + " (score ${"%.2f".format(melhorScore)})")
     }
 
     private fun confirm(button: IntArray, model: Mat, action: String) {
