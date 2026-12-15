@@ -15,8 +15,8 @@ android {
         applicationId = "com.secretshopcat"
         minSdk = 26
         targetSdk = 34
-        versionCode = 131
-        versionName = "2.30"
+        versionCode = 132
+        versionName = "2.31"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
