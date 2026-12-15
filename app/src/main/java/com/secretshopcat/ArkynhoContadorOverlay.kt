@@ -139,9 +139,11 @@ class ArkynhoContadorOverlay(
                 // (v2.19): margem esquerda maior, sem centralizar e
                 // sem encostar/vazar na borda esquerda.
                 val deslocamento = (lockedWidth * 0.09f).toInt()
+                // Margem direita cheia (v2.26): número alinhado à
+                // direita dentro da parte azul, sem fugir da moldura.
                 setMargins(
                     margemLateral + deslocamento, margemTopo,
-                    (margemLateral - deslocamento).coerceAtLeast(8), margemBase
+                    margemLateral, margemBase
                 )
             }
         }
