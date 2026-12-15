@@ -1019,6 +1019,7 @@ class OverlayService : Service() {
                 )
             )
         }
+        if (working) return
         val sb = SpannableStringBuilder()
         sb.append(tr("stat_refreshes") + " " + bot.refreshes + "\n")
         sb.append(itemCountSpan(ITEMS[0], books))
@@ -1229,7 +1230,7 @@ class OverlayService : Service() {
         botThread = Thread {
             val bot = Bot(io, models, screens, items, settings.safeMode) { msg -> ui.post { setStatus(msg, TEXT) } }
             activeBot = bot
-            val ticker = object : Runnable { override fun run() { refreshStats(); if (working) ui.postDelayed(this, 500) } }
+            val ticker = object : Runnable { override fun run() { refreshStats(); if (working) ui.postDelayed(this, 150) } }
             ui.post(ticker)
             var message: String
             var color = OK

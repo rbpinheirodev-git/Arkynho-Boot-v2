@@ -348,12 +348,15 @@ class Bot(
             val frame = capturarSeguro()
             if (isFree(frame)) return
             if (now() - last < SECONDS_PER_CLICK) continue
-            if (Vision.bestMatch(frame, DIALOG_REGION, model, SCALES).score >= DIALOG_BUTTON_THRESHOLD) {
-                if (clicks == 3) { stuck = true; break }
+            val m = Vision.bestMatch(frame, DIALOG_REGION, model, SCALES)
+            if (m.score >= DIALOG_BUTTON_THRESHOLD) {
+                if (clicks == 6) { stuck = true; break }
                 clicks++
                 log(tr("b_ignored", "action" to action))
                 humanPause(0.05, 0.14)
-                humanClick(button[0], button[1])
+                // Redetecta o botão a cada tentativa (v2.24): clicar
+                // no centro atual do Confirmar, não num ponto antigo.
+                humanClick(m.x, m.y)
             } else if (neutral < 2) {
                 neutral++
                 humanPause(0.05, 0.14)

@@ -220,8 +220,10 @@ class ArkynhoContadorOverlay(
                 setTextColor(Color.WHITE)
                 textSize = 13f
                 typeface = Typeface.MONOSPACE
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 setShadowLayer(4f, 0f, 0f, Color.BLACK)
                 visibility = if (item.valor > 0) View.VISIBLE else View.INVISIBLE
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             }
 
             textViewsPorId[item.id] = txtValor
@@ -243,7 +245,8 @@ class ArkynhoContadorOverlay(
         itens.forEach { item ->
             itensConfigPorId[item.id] = item
             textViewsPorId[item.id]?.apply {
-                text = formatarValor(item.valor, item.maxDigitos)
+                val novo = formatarValor(item.valor, item.maxDigitos)
+                if (text.toString() != novo) text = novo
                 visibility = if (item.valor > 0) View.VISIBLE else View.INVISIBLE
             }
             separadoresPorId[item.id]?.visibility =
@@ -301,7 +304,8 @@ class ArkynhoContadorOverlay(
             else -> 99999
         }
         val limitado = valor.coerceIn(0, limiteMaximo)
-        return String.format(Locale.US, "%0${digitos}d", limitado)
+        // Sem zeros à esquerda (v2.24): 5, 10, 15... direto.
+        return String.format(Locale.US, "%,d", limitado)
     }
 
     private fun obterDimensoesTela(): Pair<Int, Int> {
