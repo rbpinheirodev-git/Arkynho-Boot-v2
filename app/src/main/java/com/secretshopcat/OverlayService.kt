@@ -628,10 +628,8 @@ class OverlayService : Service() {
                 fun atualizarRotuloGold() {
                     val v = goldInput.text.toString().toLongOrNull() ?: 0L
                     rotulo.text = if (v >= 1_000_000L) {
-                        val kk = v / 1_000_000.0
-                        val fmt = if (kk % 1.0 == 0.0) kk.toInt().toString()
-                            else String.format(java.util.Locale.US, "%.2f", kk).trimEnd('0').trimEnd('.')
-                        ": ${fmt}kk"
+                        // Unidade de milhar (v2.32): 1,500k em vez de kk.
+                        ": " + String.format(java.util.Locale.US, "%,dk", v / 1000)
                     } else descricao
                 }
                 goldInput.addTextChangedListener(object : TextWatcher {

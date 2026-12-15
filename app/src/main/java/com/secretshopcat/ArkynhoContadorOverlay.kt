@@ -138,12 +138,12 @@ class ArkynhoContadorOverlay(
                 // Deslocado para a direita, dentro da parte azul
                 // (v2.19): margem esquerda maior, sem centralizar e
                 // sem encostar/vazar na borda esquerda.
-                val deslocamento = (lockedWidth * 0.09f).toInt()
-                // Margem direita cheia (v2.26): número alinhado à
-                // direita dentro da parte azul, sem fugir da moldura.
+                // Contido na caixa azul (v2.32): margens laterais
+                // proporcionais à moldura, ícones e números dentro
+                // da área azul interna, sem encostar nas bordas.
                 setMargins(
-                    margemLateral + deslocamento, margemTopo,
-                    margemLateral, margemBase
+                    (lockedWidth * 0.24f).toInt(), margemTopo,
+                    (lockedWidth * 0.20f).toInt(), margemBase
                 )
             }
         }
@@ -306,6 +306,11 @@ class ArkynhoContadorOverlay(
             else -> 99999
         }
         val limitado = valor.coerceIn(0, limiteMaximo)
+        // Ouro (9 dígitos) em unidade de milhar (v2.32): 184k,
+        // 1,500k — sem kk e sem número gigante na caixa.
+        if (digitos == 9 && limitado >= 1000) {
+            return String.format(Locale.US, "%,dk", limitado / 1000)
+        }
         // Sem zeros à esquerda (v2.24): 5, 10, 15... direto.
         return String.format(Locale.US, "%,d", limitado)
     }
