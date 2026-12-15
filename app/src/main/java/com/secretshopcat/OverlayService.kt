@@ -123,7 +123,6 @@ class OverlayService : Service() {
     private lateinit var goalBookInput: EditText
     private lateinit var goalMedalInput: EditText
     private lateinit var goldInput: EditText
-    private lateinit var confirmFrame: ImageView
     private var typingView: EditText? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -566,7 +565,7 @@ class OverlayService : Service() {
         // + pedras celestes). O campo de quantidade vem logo abaixo.
         // Tamanho aprovado dos ícones das Opções (97px na referência);
         // a redução da v2.15 vale só para o contador do hide.
-        val tamanhoIconeOpcoes = (longSide * 0.030f).toInt().coerceAtLeast(22)
+        val tamanhoIconeOpcoes = (longSide * 0.026f).toInt().coerceAtLeast(22)
         settingsBox.addView(listaIconesOpcoes(tamanhoIconeOpcoes), LinearLayout.LayoutParams(-1, -2))
         stonesInput = EditText(this).apply {
             setText(settings.stones.toString())
@@ -596,7 +595,7 @@ class OverlayService : Service() {
         // tamanho das caixas de "parar antes (opcional)", cada uma com
         // seu ícone. Gold vazio = sem limite de ouro na run.
         goldInput = goalField(settings.goldLimit, 9)
-        settingsBox.addView(label("Quantidade", 12f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        settingsBox.addView(label("Quantidade por: ", 12f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         val recursosRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((input, iconeRes, descricao) in listOf(
             Triple(stonesInput, R.drawable.counter_skystone, ":"),
@@ -618,7 +617,7 @@ class OverlayService : Service() {
             }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(4) })
             val rotulo = label(descricao, 11f, MUTED).apply { setSingleLine(true) }
             cabecalho.addView(rotulo)
-            col.addView(cabecalho)
+            col.addView(cabecalho, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
             if (input === goldInput) {
                 // Ouro a partir de 1 milhão em formato compacto na
                 // descrição (v2.20): 1kk, 1.5kk etc.
@@ -664,7 +663,7 @@ class OverlayService : Service() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(4) })
             cabecalho.addView(label(":", 11f, MUTED))
-            col.addView(cabecalho)
+            col.addView(cabecalho, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
             col.addView(input, LinearLayout.LayoutParams(-1, -2))
             goalRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { if (input === goalBookInput) marginEnd = dp(6) })
         }
@@ -703,23 +702,19 @@ class OverlayService : Service() {
             // estilo de botão do layout parado/rodando — vidro azul
             // celeste, borda dourada fina, cantos arredondados, sem
             // moldura ornamentada por cima.
-            background = bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt())
+            // Borda externa sem distorção (v2.23): moldura como camada
+            // do fundo, no mesmo retângulo do botão (o 9-patch estica
+            // só o meio); padding zerado para o texto não sumir.
+            background = android.graphics.drawable.LayerDrawable(arrayOf(
+                bottomBtnBg(0xFF00BFFF.toInt(), 0xFFF5C26B.toInt()),
+                getDrawable(R.drawable.frame_btn_short)!!
+            ))
             setPadding(0, 0, 0, 0)
             gravity = Gravity.CENTER
             setShadowLayer(2f, 0f, 1f, Color.BLACK)
             setOnClickListener { toggleOptions() }
         }
         optionsRoot.addView(confirmBtn)
-        // Borda externa do Kyuu! por cima do botão OK (v2.22): estilo
-        // do botão mantido + imagem da moldura externa, maior que o
-        // botão em todos os lados, sem esconder o texto.
-        confirmFrame = ImageView(this).apply {
-            setImageResource(R.drawable.frame_btn_short)
-            scaleType = ImageView.ScaleType.FIT_XY
-            isClickable = false
-            isFocusable = false
-        }
-        optionsRoot.addView(confirmFrame)
         optionsRoot.addView(settingsScroll)
         showStonesNote()
 
@@ -879,12 +874,6 @@ class OverlayService : Service() {
             ).apply {
                 leftMargin = (optW * 0.43f).toInt()
                 topMargin = (optH * 0.24f).toInt()
-            }
-            confirmFrame.layoutParams = FrameLayout.LayoutParams(
-                (optW * 0.43f).toInt(), (optH * 0.078f).toInt()
-            ).apply {
-                leftMargin = (optW * 0.39f).toInt()
-                topMargin = (optH * 0.231f).toInt()
             }
             settingsScroll.layoutParams = FrameLayout.LayoutParams(
                 (optW * 0.72f).toInt(), (optH * 0.49f).toInt()
@@ -1300,7 +1289,10 @@ class OverlayService : Service() {
             var frame: Mat? = null
             var shot: Mat? = null
             try {
-                frame = cap.capture()
+                // Clone próprio (v2.23): o frame do anel pode ser
+                // substituído por capturas seguintes; trabalhar e
+                // desenhar só no clone evita uso após liberação.
+                frame = cap.capture().clone()
                 val bot = Bot(io(), models, screens, ITEMS.filter { settings.itemOn(it) }) {}
                 if (!bot.shopOpen(frame)) {
                     ui.post { setStatus(tr("look_not_shop"), BAD) }
@@ -1319,7 +1311,7 @@ class OverlayService : Service() {
             } finally {
                 looking = false
                 try { shot?.release() } catch (_: Throwable) {}
-                // frame pertence ao anel do Capturer: não liberar aqui.
+                try { frame?.release() } catch (_: Throwable) {}
             }
         }.also { it.isDaemon = true; it.start() }
     }
@@ -1361,8 +1353,8 @@ class OverlayService : Service() {
         return try {
             val dir = File(getExternalFilesDir(null), "captures").apply { mkdirs() }
             val f = File(dir, "${name}_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.png")
-            if (Imgcodecs.imwrite(f.absolutePath, mat)) f.absolutePath else null
-        } catch (_: Exception) { null }
+            if (!mat.empty() && Imgcodecs.imwrite(f.absolutePath, mat)) f.absolutePath else null
+        } catch (_: Throwable) { null }
     }
 
     private fun shutdown() {
