@@ -222,7 +222,11 @@ class ArkynhoContadorOverlay(
                 setTextColor(Color.WHITE)
                 textSize = 13f
                 typeface = Typeface.MONOSPACE
-                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                // Alinhado ao ícone (v2.33): número logo após os dois
+                // pontos, uma linha só, sem flutuar p/ direita/quebrar.
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                maxLines = 1
+                setSingleLine(true)
                 setShadowLayer(4f, 0f, 0f, Color.BLACK)
                 visibility = if (item.valor > 0) View.VISIBLE else View.INVISIBLE
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
