@@ -354,6 +354,15 @@ class Bot(
             log("Confirmar por reserva (score ${"%.2f".format(melhorScore)})")
             return Pair(ponto, frameReserva)
         }
+        // Reserva final (v2.30): diálogo aberto (tela não livre) mas
+        // modelo não casou — clica no centro conhecido do Confirmar
+        // (995, 636 no quadro 1769x995, do print do Ronald) em vez
+        // de parar com o diálogo aberto.
+        val agora = capturarSeguro()
+        if (!isFree(agora)) {
+            log("Confirmar por ponto fixo (score ${"%.2f".format(melhorScore)})")
+            return Pair(intArrayOf(995, 636), agora)
+        }
         throw Stop(tr("b_nopopup", "action" to action) + " (score ${"%.2f".format(melhorScore)})")
     }
 
@@ -379,10 +388,12 @@ class Bot(
                 // Redetecta o botão a cada tentativa (v2.24): clicar
                 // no centro atual do Confirmar, não num ponto antigo.
                 humanClick(m.x, m.y)
-            } else if (neutral < 2) {
+            } else if (neutral < 3) {
+                // v2.30: sem reconhecimento, repete o clique no centro
+                // conhecido do Confirmar em vez de clique neutro.
                 neutral++
                 humanPause(0.05, 0.14)
-                humanClick(NEUTRAL_POINT[0], NEUTRAL_POINT[1], deltaX = 8, deltaY = 8)
+                humanClick(995, 636, deltaX = 8, deltaY = 8)
             }
             last = now()
         }
