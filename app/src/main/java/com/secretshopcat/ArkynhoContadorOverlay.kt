@@ -74,7 +74,7 @@ class ArkynhoContadorOverlay(
          *  referência, contra 97px de antes. Só o contador muda; os
          *  ícones das Opções mantêm o tamanho aprovado. */
         fun tamanhoIconePara(horizontalRef: Int): Int =
-            (horizontalRef * 0.0295f).toInt().coerceAtLeast(22)
+            (horizontalRef * 0.0265f).toInt().coerceAtLeast(22)
     }
 
     fun exibir(

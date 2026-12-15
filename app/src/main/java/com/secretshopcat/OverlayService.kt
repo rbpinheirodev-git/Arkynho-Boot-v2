@@ -123,6 +123,7 @@ class OverlayService : Service() {
     private lateinit var goalBookInput: EditText
     private lateinit var goalMedalInput: EditText
     private lateinit var goldInput: EditText
+    private lateinit var confirmFrame: ImageView
     private var typingView: EditText? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -495,7 +496,7 @@ class OverlayService : Service() {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f * uiScale); gravity = Gravity.CENTER
             setPadding((dp(12) * uiScale).toInt(), (dp(8) * uiScale).toInt(), (dp(12) * uiScale).toInt(), (dp(8) * uiScale).toInt())
             setShadowLayer(3f, 0f, 1f, Color.BLACK)
-            maxLines = 3
+            maxLines = 4
         }
         stats = TextView(this).apply {
             text = ""; setTextColor(GOLD)
@@ -565,14 +566,14 @@ class OverlayService : Service() {
         // + pedras celestes). O campo de quantidade vem logo abaixo.
         // Tamanho aprovado dos ícones das Opções (97px na referência);
         // a redução da v2.15 vale só para o contador do hide.
-        val tamanhoIconeOpcoes = (longSide * 0.036f).toInt().coerceAtLeast(22)
+        val tamanhoIconeOpcoes = (longSide * 0.030f).toInt().coerceAtLeast(22)
         settingsBox.addView(listaIconesOpcoes(tamanhoIconeOpcoes), LinearLayout.LayoutParams(-1, -2))
         stonesInput = EditText(this).apply {
             setText(settings.stones.toString())
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
             setTextColor(GOLD)
             setHintTextColor(MUTED)
-            hint = "300"
+            hint = "-"
             typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
             inputType = InputType.TYPE_CLASS_NUMBER
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
@@ -595,10 +596,11 @@ class OverlayService : Service() {
         // tamanho das caixas de "parar antes (opcional)", cada uma com
         // seu ícone. Gold vazio = sem limite de ouro na run.
         goldInput = goalField(settings.goldLimit, 9)
+        settingsBox.addView(label("Quantidade", 12f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         val recursosRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((input, iconeRes, descricao) in listOf(
-            Triple(stonesInput, R.drawable.counter_skystone, "Quantidade por Skystone"),
-            Triple(goldInput, R.drawable.counter_gold, "Quantidade por Ouro (Gold)")
+            Triple(stonesInput, R.drawable.counter_skystone, ":"),
+            Triple(goldInput, R.drawable.counter_gold, ":")
         )) {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -626,7 +628,7 @@ class OverlayService : Service() {
                         val kk = v / 1_000_000.0
                         val fmt = if (kk % 1.0 == 0.0) kk.toInt().toString()
                             else String.format(java.util.Locale.US, "%.2f", kk).trimEnd('0').trimEnd('.')
-                        "$descricao: ${fmt}kk"
+                        ": ${fmt}kk"
                     } else descricao
                 }
                 goldInput.addTextChangedListener(object : TextWatcher {
@@ -648,9 +650,21 @@ class OverlayService : Service() {
         goalBookInput = goalField(settings.goalBookmark)
         goalMedalInput = goalField(settings.goalMedal)
         val goalRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((input, name) in listOf(goalBookInput to tr("stat_bookmarks"), goalMedalInput to tr("stat_medals"))) {
+        for ((input, iconeRes) in listOf(
+            goalBookInput to R.drawable.counter_bookmark,
+            goalMedalInput to R.drawable.counter_mystic
+        )) {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            col.addView(label(name, 11f, MUTED))
+            val cabecalho = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            cabecalho.addView(ImageView(this).apply {
+                setImageResource(iconeRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(4) })
+            cabecalho.addView(label(":", 11f, MUTED))
+            col.addView(cabecalho)
             col.addView(input, LinearLayout.LayoutParams(-1, -2))
             goalRow.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { if (input === goalBookInput) marginEnd = dp(6) })
         }
@@ -696,6 +710,16 @@ class OverlayService : Service() {
             setOnClickListener { toggleOptions() }
         }
         optionsRoot.addView(confirmBtn)
+        // Borda externa do Kyuu! por cima do botão OK (v2.22): estilo
+        // do botão mantido + imagem da moldura externa, maior que o
+        // botão em todos os lados, sem esconder o texto.
+        confirmFrame = ImageView(this).apply {
+            setImageResource(R.drawable.frame_btn_short)
+            scaleType = ImageView.ScaleType.FIT_XY
+            isClickable = false
+            isFocusable = false
+        }
+        optionsRoot.addView(confirmFrame)
         optionsRoot.addView(settingsScroll)
         showStonesNote()
 
@@ -855,6 +879,12 @@ class OverlayService : Service() {
             ).apply {
                 leftMargin = (optW * 0.43f).toInt()
                 topMargin = (optH * 0.24f).toInt()
+            }
+            confirmFrame.layoutParams = FrameLayout.LayoutParams(
+                (optW * 0.43f).toInt(), (optH * 0.078f).toInt()
+            ).apply {
+                leftMargin = (optW * 0.39f).toInt()
+                topMargin = (optH * 0.231f).toInt()
             }
             settingsScroll.layoutParams = FrameLayout.LayoutParams(
                 (optW * 0.72f).toInt(), (optH * 0.49f).toInt()
@@ -1281,7 +1311,7 @@ class OverlayService : Service() {
                 shot = frame.clone()
                 for (m in marks) Imgproc.circle(shot, Point(m[0].toDouble(), m[1].toDouble()), 18, Scalar(0.0, 0.0, 255.0), 3)
                 val path = try { saveMat(shot, "look") } catch (_: Throwable) { null }
-                ui.post { setStatus(text + (path?.let { "\n" + tr("st_saved", "path" to it) } ?: ""), TEXT) }
+                ui.post { setStatus(text + (path?.let { "\nSalvo:" + it } ?: ""), TEXT) }
             } catch (e: Stop) {
                 ui.post { setStatus(e.message ?: tr("st_cantlook"), BAD) }
             } catch (e: Throwable) {
@@ -1289,7 +1319,7 @@ class OverlayService : Service() {
             } finally {
                 looking = false
                 try { shot?.release() } catch (_: Throwable) {}
-                try { frame?.release() } catch (_: Throwable) {}
+                // frame pertence ao anel do Capturer: não liberar aqui.
             }
         }.also { it.isDaemon = true; it.start() }
     }
@@ -1322,9 +1352,9 @@ class OverlayService : Service() {
             shot = capturer?.capture()
             if (shot != null) saveMat(shot, name)
         } catch (_: Exception) {
-        } finally {
-            try { shot?.release() } catch (_: Exception) {}
+        } catch (_: Throwable) {
         }
+        // shot pertence ao anel do Capturer: não liberar aqui.
     }
 
     private fun saveMat(mat: Mat, name: String): String? {

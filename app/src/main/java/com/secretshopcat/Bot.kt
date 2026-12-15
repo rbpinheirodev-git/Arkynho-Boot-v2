@@ -305,15 +305,25 @@ class Bot(
 
     private fun openDialog(point: IntArray, model: Mat, dx: Int, action: String): Pair<IntArray, Mat> {
         for (attempt in 0 until 3) {
+            // Diálogo já aberto (ex.: primeira renovação, clique
+            // anterior abriu mas a leitura falhou): confirma direto,
+            // sem clicar de novo no botão atrás do diálogo (v2.22).
+            val jaAberto = capturarSeguro()
+            val mAberto = Vision.bestMatch(jaAberto, DIALOG_REGION, model, SCALES)
+            if (mAberto.score >= DIALOG_BUTTON_THRESHOLD) {
+                return Pair(intArrayOf(mAberto.x + dx, mAberto.y), jaAberto)
+            }
             if (attempt > 0) {
                 log(tr("b_ignored", "action" to action))
                 humanPause(0.06, 0.16)
             }
             humanClick(point[0], point[1])
             // The dialog fades in: give it longer to show up before giving up.
-            for (i in 0 until 60) {
+            // Limiar de aparição = limiar do botão (0.85): 0.90 perdia
+            // o diálogo da primeira renovação durante o fade-in.
+            for (i in 0 until 90) {
                 io.wait(0.01)
-                if (Vision.bestMatch(capturarSeguro(), DIALOG_REGION, model, SCALES).score >= OPEN_BUTTON_THRESHOLD) {
+                if (Vision.bestMatch(capturarSeguro(), DIALOG_REGION, model, SCALES).score >= DIALOG_BUTTON_THRESHOLD) {
                     io.wait(BUTTON_WAIT)
                     humanPause(0.04, 0.10)
                     val frame = capturarSeguro()
