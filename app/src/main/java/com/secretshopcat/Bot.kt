@@ -527,20 +527,39 @@ class Bot(
         var frame = stableFrame().first
         frame = requireShop(frame)
         started = true
-        frame = sweepList(goToTop(frame))
-        while (end == null) {
-            end = limitReached()
-            if (end != null) break
-            checkSeenItems()
-            if (firstRefresh) {
-                firstRefresh = false
-                // Safe mode: look at the shop for a bit before the first refresh.
-                if (safeMode) io.wait(Random.nextDouble(2.0, 5.0))
+        // Recuperação por ciclo (v2.28): erro pontual inesperado não
+        // encerra a run — registra, espera, confirma a loja e segue.
+        // Só para após 3 falhas seguidas; Stop/UserStop passam direto.
+        var falhasSeguidas = 0
+        while (true) {
+            try {
+                frame = sweepList(goToTop(frame))
+                while (end == null) {
+                    end = limitReached()
+                    if (end != null) break
+                    checkSeenItems()
+                    if (firstRefresh) {
+                        firstRefresh = false
+                        if (safeMode) io.wait(Random.nextDouble(2.0, 5.0))
+                    }
+                    frame = refresh(frame)
+                    falhasSeguidas = 0
+                    val total = limits.refreshes
+                    log(if (total == null) tr("b_refresh", "n" to refreshes) else tr("b_refresh_of", "n" to refreshes, "total" to total))
+                    frame = sweepList(frame)
+                }
+                return
+            } catch (e: Stop) {
+                throw e
+            } catch (e: Throwable) {
+                falhasSeguidas++
+                if (falhasSeguidas > 3) {
+                    throw Stop("Falhas seguidas na execução (${e.javaClass.simpleName}). Toque em Kyuu! para tentar de novo.")
+                }
+                log("Recuperando de um erro pontual ($falhasSeguidas/3)...")
+                io.wait(1.0)
+                frame = requireShop(capturarSeguro())
             }
-            frame = refresh(frame)
-            val total = limits.refreshes
-            log(if (total == null) tr("b_refresh", "n" to refreshes) else tr("b_refresh_of", "n" to refreshes, "total" to total))
-            frame = sweepList(frame)
         }
     }
 

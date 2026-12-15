@@ -1254,9 +1254,16 @@ class OverlayService : Service() {
         val limits = Limits(stones = settings.stones, gold = settings.goldLimit.takeIf { it > 0 }, units = goals)
         val io = io()
         botThread = Thread {
-            val bot = Bot(io, models, screens, items, settings.safeMode) { msg -> ui.post { setStatus(msg, TEXT) } }
+            val bot = Bot(io, models, screens, items, settings.safeMode) { msg -> ui.post { try { setStatus(msg, TEXT) } catch (_: Throwable) {} } }
             activeBot = bot
-            val ticker = object : Runnable { override fun run() { refreshStats(); if (working) ui.postDelayed(this, 150) } }
+            val ticker = object : Runnable {
+                override fun run() {
+                    // UI isolada (v2.28): erro ao atualizar contador
+                    // nunca derruba o app nem para o ticker.
+                    try { refreshStats() } catch (_: Throwable) {}
+                    if (working) ui.postDelayed(this, 150)
+                }
+            }
             ui.post(ticker)
             var message: String
             var color = OK
@@ -1285,12 +1292,13 @@ class OverlayService : Service() {
                 settings.addLifetime(bot.refreshes, bot.bought(ITEMS[0]) * ITEMS[0].quantity,
                     bot.bought(ITEMS[1]) * ITEMS[1].quantity, bot.goldSpent())
             } catch (_: Exception) {}
-            if (color != MUTED) notifyDone(message)
+            if (color != MUTED) try { notifyDone(message) } catch (_: Throwable) {}
             working = false
             ui.post {
-                setRunningUi(false); refreshStats(); setStatus(message, color)
-                // Fim da run: o conjunto do hide sai e o painel volta.
-                if (running) showPanel(true)
+                try {
+                    setRunningUi(false); refreshStats(); setStatus(message, color)
+                    if (running) showPanel(true)
+                } catch (_: Throwable) {}
             }
         }.also { it.isDaemon = true; it.start() }
     }
