@@ -585,7 +585,7 @@ class OverlayService : Service() {
             setBackgroundResource(R.drawable.bg_arky_input)
             setPadding(dp(8), dp(6), dp(8), dp(6))
             setSelectAllOnFocus(true)
-            setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN && !typing) enableTyping(true); false }
+            toqueLimpoParaDigitar(this)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_DONE) { finishTyping(); true } else false
             }
@@ -738,10 +738,34 @@ class OverlayService : Service() {
         setBackgroundResource(R.drawable.bg_arky_input)
         setPadding(dp(6), dp(5), dp(6), dp(5))
         setSelectAllOnFocus(true)
-        val me = this
-        setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN && !typing) enableTyping(true, me); false }
+        toqueLimpoParaDigitar(this)
         setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) { finishTyping(); true } else false
+        }
+    }
+
+    /** Só abre o teclado em toque limpo (v2.27): se o dedo arrastar
+        para rolar o menu passando pela caixa, nada de foco/teclado.
+        Toque limpo = soltar perto de onde encostou, sem arraste. */
+    private fun toqueLimpoParaDigitar(field: EditText) {
+        var downX = 0f; var downY = 0f; var downAt = 0L; var arrastou = false
+        field.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY; downAt = e.eventTime; arrastou = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX; val dy = e.rawY - downY
+                    if (dx * dx + dy * dy > dp(12) * dp(12)) arrastou = true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!arrastou && e.eventTime - downAt < 400 && !typing) {
+                        enableTyping(true, field)
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> arrastou = true
+            }
+            false
         }
     }
 
