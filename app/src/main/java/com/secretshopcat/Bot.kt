@@ -37,9 +37,9 @@ class Bot(
     private val restMinSkystones = 1000
     private val restMinStepRefreshes = 40
     private val restMaxStepRefreshes = 60
-    private val restBaseSeconds get() = if (safeMode) 40.0 else 30.0
-    private val restIncrementSeconds get() = if (safeMode) 40.0 else 30.0
-    private val restMaxSeconds get() = if (safeMode) 180.0 else 150.0
+    private val restBaseSeconds get() = if (safeMode) 25.0 else 15.0 // v2.35 mais rápido
+    private val restIncrementSeconds get() = if (safeMode) 25.0 else 15.0
+    private val restMaxSeconds get() = if (safeMode) 120.0 else 75.0
     private var breakCount = 0
     private var nextRestRefresh = 0
 
@@ -98,8 +98,9 @@ class Bot(
     }
 
     private fun humanPause(minSec: Double = 0.05, maxSec: Double = 0.18) {
-        // Safe mode: every human pause ~10% longer.
-        val f = if (safeMode) 1.1 else 1.0
+        // Ritmo mais rápido (v2.35), randomização mantida: pausas
+        // ~45% menores; Modo Seguro continua ~10% acima do padrão.
+        val f = if (safeMode) 0.65 else 0.55
         val low = (minSec * f).coerceAtLeast(0.0)
         val high = (maxSec * f).coerceAtLeast(low)
         val spanMs = ((high - low) * 1000.0).toInt()
@@ -142,16 +143,16 @@ class Bot(
         Safe mode: slightly more often, and up to 10s. */
     private fun maybeMicroBreak() {
         if (refreshes < 25) return
-        if (Random.nextDouble() >= if (safeMode) 0.04 else 0.03) return
-        val seconds = if (safeMode) Random.nextDouble(4.0, 10.0) else Random.nextDouble(4.0, 9.0)
+        if (Random.nextDouble() >= if (safeMode) 0.03 else 0.02) return
+        val seconds = if (safeMode) Random.nextDouble(3.0, 7.0) else Random.nextDouble(2.0, 5.0)
         log("taking a short breather for ${"%.0f".format(seconds)}s.")
         io.wait(seconds)
     }
 
     /** Occasional longer hesitation before a decision, like a human
         double-checking the screen. */
-    private fun maybeHesitate(chance: Double = 0.03) {
-        if (Random.nextDouble() < chance) io.wait(Random.nextDouble(0.8, 2.0))
+    private fun maybeHesitate(chance: Double = 0.02) {
+        if (Random.nextDouble() < chance) io.wait(Random.nextDouble(0.5, 1.2))
     }
 
     /** Builds a clamped region using relative fractions (0.0..1.0) of the current frame. */
