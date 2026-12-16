@@ -163,8 +163,10 @@ class OverlayService : Service() {
         projection = mp
         capturer = Capturer(this, mp, settings)
 
-        try { loadModels() } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
-        buildUi()
+        try { loadModels() } catch (e: Throwable) { stopSelf(); return START_NOT_STICKY }
+        // UI inicial isolada (v2.34): falha ao montar overlay não
+        // derruba o APK; encerra o serviço de forma limpa.
+        try { buildUi() } catch (e: Throwable) { stopSelf(); return START_NOT_STICKY }
         running = true
         setStatus(tr("st_open_shop"), MUTED)
         return START_NOT_STICKY
@@ -369,12 +371,21 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (e.rawX - sx).toInt(); val dy = (e.rawY - sy).toInt()
                     maxDx = maxOf(maxDx, Math.abs(dx)); maxDy = maxOf(maxDy, Math.abs(dy))
-                    if (maxDx > dp(8) || maxDy > dp(8)) { params.x = px + dx; params.y = py + dy; wm.updateViewLayout(target, params) }
+                    if (maxDx > dp(8) || maxDy > dp(8)) {
+                        // Clamp na tela (v2.34): janela nunca sai dos
+                        // limites visíveis, em qualquer aparelho.
+                        val dm = resources.displayMetrics
+                        params.x = (px + dx).coerceIn(0, maxOf(0, dm.widthPixels - target.width))
+                        params.y = (py + dy).coerceIn(0, maxOf(0, dm.heightPixels - target.height))
+                        try { wm.updateViewLayout(target, params) } catch (_: Throwable) {}
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     val quick = e.eventTime - downTime < 600
-                    if (quick && maxDx <= dp(10) && maxDy <= dp(10)) onTap?.invoke() else onMoved?.invoke()
+                    try {
+                        if (quick && maxDx <= dp(10) && maxDy <= dp(10)) onTap?.invoke() else onMoved?.invoke()
+                    } catch (_: Throwable) {}
                     true
                 }
                 else -> false
@@ -915,7 +926,9 @@ class OverlayService : Service() {
                 // Mesmas coordenadas X/Y do painel no clique (v2.19),
                 // inclusive se ele tiver sido arrastado.
                 gravity = Gravity.TOP or Gravity.START
-                x = rootParams.x; y = rootParams.y
+                // Mesma posição do painel, contida na tela (v2.34).
+                x = rootParams.x.coerceIn(0, maxOf(0, dm.widthPixels - optW))
+                y = rootParams.y.coerceIn(0, maxOf(0, dm.heightPixels - optH))
             }
             // Troca no mesmo lugar: o painel principal some e as
             // opções abrem onde ele estava.
@@ -1397,8 +1410,8 @@ class OverlayService : Service() {
         try { if (root.parent != null) wm.removeView(root) } catch (_: Exception) {}
         try { if (optionsAdded) wm.removeView(optionsRoot) } catch (_: Exception) {}
         optionsAdded = false
-        capturer?.release()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        try { capturer?.release() } catch (_: Throwable) {}
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
         stopSelf()
     }
 
